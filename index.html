@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>รายการคำนวณค่าชุดโรงเรียนพงศ์สิริวิทยา</title>
+  <style>
+    :root{--bg:#f7f7fb;--card:#ffffff;--ink:#1f2937;--muted:#6b7280;--brand:#2563eb;--ok:#10b981;--danger:#ef4444;--line:#e5e7eb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,"Noto Sans Thai",sans-serif}
+    header{position:sticky;top:0;z-index:30;background:var(--card);border-bottom:1px solid var(--line)}
+    .wrap{max-width:1200px;margin:auto;padding:16px}
+    .grid{display:grid;gap:16px}
+    .cols{grid-template-columns:1fr}
+    @media(min-width:980px){.cols{grid-template-columns:2fr 1fr}}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+    .card h3{margin:0 0 8px}
+    .p16{padding:16px}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    input,select,button{font:inherit}
+    select,input[type="number"],input[type="text"]{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-width:120px}
+    button{padding:10px 14px;border-radius:12px;border:1px solid transparent;cursor:pointer}
+    .btn{background:var(--brand);color:#fff}
+    .btn-outline{background:#fff;border-color:var(--brand);color:var(--brand)}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-ok{background:var(--ok);color:#fff}
+    .muted{color:var(--muted)}
+    .item-card{display:grid;grid-template-columns:1fr;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:12px}
+    @media(min-width:680px){.items{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}}
+    @media(min-width:1080px){.items{grid-template-columns:repeat(3,1fr)}}
+    .cat{font-weight:700;margin:24px 0 8px}
+    .cart-list{display:flex;flex-direction:column;gap:8px}
+    .cart-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center}
+    .right{text-align:right}
+    .hr{height:1px;background:var(--line);margin:8px 0}
+    .pill{font-size:12px;background:#eef2ff;color:#3730a3;border-radius:999px;padding:4px 8px}
+    .note{font-size:12px}
+    .hidden{display:none}
+    .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;opacity:0;transition:opacity .25s ease, transform .25s ease}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
+    .badge{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:2px 6px;border-radius:8px;font-size:12px}
+    .link{color:var(--brand);text-decoration:none}
+    .footer{color:var(--muted);font-size:12px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row" style="justify-content:space-between">
+      <div>
+        <div style="font-size:14px" class="muted">หน้าเลือกสินค้า</div>
+        <h1 style="margin:0">รายการคำนวณค่าชุดโรงเรียนพงศ์สิริวิทยา</h1>
+      </div>
+      <div class="row">
+        <input id="search" type="text" placeholder="ค้นหา: ชื่อ/หมวด/ไซส์" />
+        <button class="btn-outline" id="refreshBtn">รีเฟรชข้อมูล</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap grid cols" id="app">
+    <section class="card p16">
+      <div class="row" style="justify-content:space-between;align-items:flex-end">
+        <div>
+          <div class="muted note">ข้อมูลโหลดจาก Google Sheets แบบอ่านอย่างเดียว</div>
+          <div class="note">ตั้งค่าได้ในส่วน <b>CONFIG</b> ของสคริปต์นี้</div>
+        </div>
+        <div class="row">
+          <label class="muted note">ชีทที่ใช้ (ต้องมีหัวคอลัมน์):</label>
+          <span class="pill" id="activeSheetName">data</span>
+        </div>
+      </div>
+      <div id="catalog"></div>
+    </section>
+
+    <aside class="card p16">
+      <h3>ตะกร้าสินค้า</h3>
+      <div id="cart" class="cart-list"></div>
+      <div class="hr"></div>
+      <div class="row" style="justify-content:space-between"><b>รวมทั้งสิ้น</b><b id="grand">0</b></div>
+      <div class="hr"></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn-ok" id="checkoutBtn">สร้างใบสรุป/พิมพ์</button>
+        <button class="btn-danger" id="clearBtn">ล้างตะกร้า</button>
+      </div>
+      <div class="footer">* ตัวอย่างหน้าเว็บสาธิต — ไม่เก็บข้อมูลลูกค้า</div>
+    </aside>
+  </main>
+
+  <!-- ใบสรุปสำหรับพิมพ์ -->
+  <section id="printArea" class="hidden">
+    <div class="wrap">
+      <h2>ใบสรุปการสั่งซื้อ – โรงเรียนพงศ์สิริวิทยา</h2>
+      <div id="printBody"></div>
+      <p class="muted">พิมพ์จากหน้าเว็บสาธิต — วันที่ <span id="printDate"></span></p>
+    </div>
+  </section>
+
+  <div id="toast" class="toast">เพิ่มลงตะกร้าแล้ว</div>
+
+  <script>
+    // ---------------- CONFIG ----------------
+    const CONFIG = {
+      SHEET_ID: '1vq89sJq06LeQAh0nkyBBNfnNSQa2cYu-EGYCVZbioVU',
+      SHEET_NAME: 'data', // เปลี่ยนเป็น 'uniform' ได้ แต่ควรใช้ชีท data ที่เป็นตารางแถวเดียวต่อรายการ
+      // กำหนด mapping ให้ตรงหัวคอลัมน์ในชีทของคุณ
+      COLS: {
+        category: ['หมวด','หมวดหมู่','category'],
+        item: ['รายการ','ชื่อสินค้า','item','name'],
+        size: ['ไซส์','ขนาด','size'],
+        price: ['ราคา','price'],
+        enabled: ['ใช้','แสดง','enabled'], // (ไม่บังคับ) ถ้ามีคอลัมน์นี้ ใช้กรองรายการที่เป็น TRUE/1
+        note: ['หมายเหตุ','บันทึก','note'] // (ไม่บังคับ)
+      }
+    };
+
+    const gvizUrl = (sheet) => `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheet)}`;
+
+    const state = { raw: [], items: [], cart: [] };
+
+    const $ = (sel) => document.querySelector(sel);
+    const el = (tag, attrs={}, children=[]) => {
+      const n = document.createElement(tag);
+      Object.entries(attrs).forEach(([k,v])=>{
+        if(k==='class') n.className=v; else if(k==='html') n.innerHTML=v; else n.setAttribute(k,v);
+      });
+      children.forEach(c=> n.appendChild(c));
+      return n;
+    }
+
+    function showToast(text){ const t=$('#toast'); t.textContent=text||'ดำเนินการสำเร็จ'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1200); }
+
+    function headerIndexMap(headers){
+      const idx={};
+      const norm = s => String(s||'').trim().toLowerCase();
+      const findBy = (aliases)=> headers.findIndex(h=> aliases.map(norm).includes(norm(h)) );
+      idx.category = findBy(CONFIG.COLS.category);
+      idx.item     = findBy(CONFIG.COLS.item);
+      idx.size     = findBy(CONFIG.COLS.size);
+      idx.price    = findBy(CONFIG.COLS.price);
+      idx.enabled  = findBy(CONFIG.COLS.enabled);
+      idx.note     = findBy(CONFIG.COLS.note);
+      return idx;
+    }
+
+    function parseGViz(jsonText){
+      // ตัด wrapper google.visualization.Query.setResponse(...)
+      const start = jsonText.indexOf('{');
+      const end = jsonText.lastIndexOf('}');
+      const obj = JSON.parse(jsonText.slice(start, end+1));
+      const table = obj.table;
+      const headers = table.cols.map(c=> c.label || c.id);
+      const rows = table.rows.map(r=> r.c.map(c=> c? c.v: ''));
+      return {headers, rows};
+    }
+
+    function loadSheet(){
+      $('#activeSheetName').textContent = CONFIG.SHEET_NAME;
+      fetch(gvizUrl(CONFIG.SHEET_NAME))
+        .then(r=> r.text())
+        .then(txt=> {
+          const {headers, rows} = parseGViz(txt);
+          const idx = headerIndexMap(headers);
+
+          const items = rows.map(r=>({
+            category: idx.category>-1? r[idx.category]: '',
+            item:     idx.item>-1? r[idx.item]: '',
+            size:     idx.size>-1? r[idx.size]: '',
+            price:    idx.price>-1? Number(r[idx.price]||0): 0,
+            enabled:  idx.enabled>-1? /^(1|true|ใช่)$/i.test(String(r[idx.enabled])): true,
+            note:     idx.note>-1? r[idx.note]: ''
+          }))
+          .filter(x=> x.item && !isNaN(x.price) && x.enabled);
+
+          state.raw = rows; state.items = items;
+          renderCatalog2(items);
+        })
+        .catch(err=>{
+          console.error(err);
+          $('#catalog').innerHTML = `<div class="muted">โหลดข้อมูลไม่สำเร็จ ตรวจสิทธิ์การแชร์ชีทหรือชื่อชีท <b>${CONFIG.SHEET_NAME}</b></div>`;
+        })
+    }
+
+    function groupByCategory(items){
+      const m = new Map();
+      for(const it of items){
+        const key = it.category || 'อื่น ๆ';
+        if(!m.has(key)) m.set(key, []);
+        m.get(key).push(it);
+      }
+      return m;
+    }
+
+    function renderCatalog2(items){
+      const q = $('#search').value.trim().toLowerCase();
+      const filtered = q? items.filter(x=> [x.category,x.item,x.size,String(x.price)].join(' ').toLowerCase().includes(q)) : items;
+      const byCat = groupByCategory(filtered);
+      const host = el('div');
+
+      for(const [cat, list] of byCat){
+        host.appendChild(el('div',{class:'cat'},[document.createTextNode(cat)]));
+        const grid = el('div',{class:'items'});
+        list.forEach(x=> grid.appendChild(itemCard(x)));
+        host.appendChild(grid);
+      }
+      $('#catalog').innerHTML='';
+      $('#catalog').appendChild(host);
+    }
+
+    function itemCard(x){
+      const qty = el('input',{type:'number',min:'1',value:'1',style:'width:88px'});
+      const btn = el('button',{class:'btn'},[document.createTextNode('เพิ่ม')]);
+      btn.addEventListener('click',()=>{
+        addToCart({...x, qty: Number(qty.value||1)});
+        showToast('เพิ่มลงตะกร้าแล้ว');
+      });
+      const price = new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(x.price||0);
+      const note = x.note? el('span',{class:'badge'},[document.createTextNode(x.note)]): null;
+      const box = el('div',{class:'item-card'});
+      box.appendChild(el('div',{class:'row',style:'justify-content:space-between'},[
+        el('div',{class:'row'},[
+          el('div',{class:'pill'},[document.createTextNode(x.size||'-')]),
+          note? el('span',{class:'badge'},[document.createTextNode(x.note)]) : el('span',{class:'badge'},[document.createTextNode('ราคา')])
+        ]),
+        el('b',{},[document.createTextNode(price)])
+      ]));
+      box.appendChild(el('div',{},[document.createTextNode(x.item)]));
+      box.appendChild(el('div',{class:'row'},[
+        qty,
+        btn
+      ]));
+      return box;
+    }
+
+    function addToCart(x){
+      const key = `${x.item}|${x.size}|${x.price}`;
+      const found = state.cart.find(c=> c.key===key);
+      if(found){ found.qty += x.qty; }
+      else { state.cart.push({...x, key}); }
+      renderCart();
+    }
+
+    function removeFromCart(key){
+      state.cart = state.cart.filter(c=> c.key!==key);
+      renderCart();
+    }
+
+    function renderCart(){
+      const host = $('#cart'); host.innerHTML='';
+      let total = 0;
+      state.cart.forEach(c=>{
+        const line = c.price * c.qty; total += line;
+        const row = el('div',{class:'cart-row'},[
+          el('div',{},[document.createTextNode(`${c.item} (${c.size})`)]),
+          el('div',{class:'right'},[document.createTextNode(`${c.qty} ชิ้น`)]),
+          el('div',{class:'right'},[document.createTextNode(new Intl.NumberFormat('th-TH').format(c.price))]),
+          ( ()=>{ const b = el('button',{class:'btn-danger'},[document.createTextNode('ลบ')]); b.onclick=()=>removeFromCart(c.key); return b; } )()
+        ]);
+        host.appendChild(row);
+      });
+      $('#grand').textContent = new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(total);
+    }
+
+    function openPrint(){
+      const area = $('#printArea');
+      const body = $('#printBody'); body.innerHTML='';
+      let total = 0;
+      const tbl = el('table',{style:'width:100%;border-collapse:collapse'});
+      const th = el('tr',{},[ 'รายการ','ไซส์','จำนวน','ราคา/หน่วย','รวม' ].map(t=>{
+        const c = el('th',{style:'text-align:left;border-bottom:1px solid var(--line);padding:6px 0'},[document.createTextNode(t)]); return c;
+      }));
+      tbl.appendChild(th);
+      state.cart.forEach(c=>{
+        const line = c.price * c.qty; total += line;
+        const tr = el('tr',{},[
+          el('td',{style:'padding:6px 0;border-bottom:1px solid var(--line)'},[document.createTextNode(c.item)]),
+          el('td',{style:'padding:6px 0;border-bottom:1px solid var(--line)'},[document.createTextNode(c.size)]),
+          el('td',{style:'padding:6px 0;border-bottom:1px solid var(--line)'},[document.createTextNode(String(c.qty))]),
+          el('td',{style:'padding:6px 0;border-bottom:1px solid var(--line)'},[document.createTextNode(new Intl.NumberFormat('th-TH').format(c.price))]),
+          el('td',{style:'padding:6px 0;border-bottom:1px solid var(--line)'},[document.createTextNode(new Intl.NumberFormat('th-TH').format(line))])
+        ]);
+        tbl.appendChild(tr);
+      });
+      const foot = el('tr',{},[
+        el('td',{colspan:'4',style:'padding:8px 0;text-align:right'},[document.createTextNode('รวมทั้งสิ้น')]),
+        el('td',{style:'padding:8px 0;font-weight:700'},[document.createTextNode(new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(total))])
+      ]);
+      tbl.appendChild(foot);
+      body.appendChild(tbl);
+      $('#printDate').textContent = new Date().toLocaleString('th-TH');
+
+      area.classList.remove('hidden');
+      window.print();
+      area.classList.add('hidden');
+    }
+
+    // ------------ events & init ------------
+    $('#search').addEventListener('input', ()=> renderCatalog2(state.items));
+    $('#refreshBtn').addEventListener('click', loadSheet);
+    $('#checkoutBtn').addEventListener('click', openPrint);
+    $('#clearBtn').addEventListener('click', ()=>{ state.cart=[]; renderCart(); });
+
+    loadSheet();
+        function groupItems(items){
+      const map = new Map();
+      for(const it of items){
+        const key = `${it.category}||${it.item}`;
+        if(!map.has(key)) map.set(key, {category: it.category || 'อื่น ๆ', item: it.item, options: []});
+        map.get(key).options.push({size: it.size, price: Number(it.price||0), note: it.note});
+      }
+      const natCmp = (a,b)=>{const na=Number(a), nb=Number(b); if(!isNaN(na)&&!isNaN(nb)) return na-nb; return String(a).localeCompare(String(b),'th');};
+      return Array.from(map.values()).map(g=> ({...g, options: g.options.sort((a,b)=> natCmp(a.size,b.size))}));
+    }
+
+    function renderCatalog2(items){
+      const q = $('#search').value.trim().toLowerCase();
+      const filtered = q? items.filter(x=> [x.category,x.item,x.size,String(x.price)].join(' ').toLowerCase().includes(q)) : items;
+      const grouped = groupItems(filtered);
+      const byCat = new Map();
+      for(const g of grouped){
+        const key = g.category || 'อื่น ๆ';
+        if(!byCat.has(key)) byCat.set(key, []);
+        byCat.get(key).push(g);
+      }
+      const host = el('div');
+      for(const [cat, list] of byCat){
+        host.appendChild(el('div',{class:'cat'},[document.createTextNode(cat)]));
+        const grid = el('div',{class:'items'});
+        list.forEach(x=> grid.appendChild(itemCardGrouped(x)));
+        host.appendChild(grid);
+      }
+      $('#catalog').innerHTML='';
+      $('#catalog').appendChild(host);
+    }
+
+    function itemCardGrouped(group){
+      const select = el('select');
+      group.options.forEach(op=>{
+        const o = el('option',{value:String(op.price)},[document.createTextNode(String(op.size))]);
+        o.dataset.price = op.price; select.appendChild(o);
+      });
+      const qty = el('input',{type:'number',min:'1',value:'1',style:'width:88px'});
+      const priceBox = el('b',{},[document.createTextNode('฿0.00')]);
+      function syncPrice(){
+        const price = Number(select.options[select.selectedIndex].dataset.price || 0);
+        priceBox.textContent = new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(price);
+      }
+      select.addEventListener('change', syncPrice); setTimeout(syncPrice,0);
+
+      const btn = el('button',{class:'btn'},[document.createTextNode('เพิ่ม')]);
+      btn.addEventListener('click',()=>{
+        const chosen = group.options[select.selectedIndex];
+        addToCart({ category: group.category, item: group.item, size: chosen.size, price: chosen.price, qty: Number(qty.value||1), note: chosen.note });
+        showToast('เพิ่มลงตะกร้าแล้ว');
+      });
+
+      const box = el('div',{class:'item-card'});
+      box.appendChild(el('div',{class:'row',style:'justify-content:space-between'},[
+        el('div',{class:'row'},[
+          el('div',{class:'pill'},[document.createTextNode(group.item)]) ,
+          el('span',{class:'badge'},[document.createTextNode('เลือกไซส์')])
+        ]),
+        priceBox
+      ]));
+      box.appendChild(el('div',{},[document.createTextNode(group.category)]));
+      box.appendChild(el('div',{class:'row'},[ select, qty, btn ]));
+      return box;
+    }
+  </script>
+</body>
+</html>
+
